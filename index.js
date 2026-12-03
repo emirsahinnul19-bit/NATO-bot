@@ -6,24 +6,28 @@ const client = new Client({ intents: [GatewayIntentBits.Guilds] });
 
 client.commands = new Collection();
 
-// Komutları otomatik okuma
+// commands klasörünü okuma
 const commandsPath = path.join(__dirname, 'commands');
 const commandFiles = fs.readdirSync(commandsPath).filter(file => file.endsWith('.js'));
+
+const commands = [];
 
 for (const file of commandFiles) {
     const filePath = path.join(commandsPath, file);
     const command = require(filePath);
     if ('data' in command && 'execute' in command) {
         client.commands.set(command.data.name, command);
+        commands.push(command.data.toJSON());
+    } else {
+        console.log(`[UYARI] ${filePath} dosyasındaki komutta 'data' veya 'execute' eksik.`);
     }
 }
 
 client.once('ready', async () => {
     console.log(`Bot aktif: ${client.user.tag}`);
 
-    // Slash komutlarını Discord'a kaydetme (Global kayıt)
-    const commands = client.commands.map(cmd => cmd.data.toJSON());
-    const rest = new REST({ version: '10' }).setToken('BOT_TOKENINIZI_BURAYA_YAZIN');
+    // Token'ı Render Environment Variables'dan (process.env) alıyoruz
+    const rest = new REST({ version: '10' }).setToken(process.env.DISCORD_TOKEN);
 
     try {
         console.log('Slash komutları yenileniyor...');
@@ -37,7 +41,6 @@ client.once('ready', async () => {
     }
 });
 
-// Komut çalıştırma dinleyicisi
 client.on('interactionCreate', async interaction => {
     if (!interaction.isChatInputCommand()) return;
 
@@ -56,4 +59,5 @@ client.on('interactionCreate', async interaction => {
     }
 });
 
-client.login('MTUzOTM3NDg5MDQwNTIwNDA3MA.GtfjN2.jqQRoRVekphI5KyrFPYPSDM5nM2Jr9yzRoxCLI');
+// Render panelinde tanımladığınız çevre değişkeninin adı (process.env.DISCORD_TOKEN)
+client.login(process.env.DISCORD_TOKEN);
