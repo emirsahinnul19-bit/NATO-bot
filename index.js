@@ -56,4 +56,4 @@ client.on('interactionCreate', async interaction => {
     }
 });
 
-client.login('BOT_TOKENINIZI_BURAYA_YAZIN');
+client.login('MTUzOTM3NDg5MDQwNTIwNDA3MA.GtfjN2.jqQRoRVekphI5KyrFPYPSDM5nM2Jr9yzRoxCLI');
