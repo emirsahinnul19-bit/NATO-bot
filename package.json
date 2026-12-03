@@ -1,14 +1,12 @@
 {
-  "name": "nato-bot",
+  "name": "discord-bot",
   "version": "1.0.0",
+  "description": "Discord.js v14 Bot",
   "main": "index.js",
   "scripts": {
     "start": "node index.js"
   },
   "dependencies": {
-    "@discordjs/rest": "^2.2.0",
-    "discord-api-types": "^0.37.67",
-    "discord.js": "^14.14.1",
-    "express": "^4.18.2"
+    "discord.js": "^14.14.0"
   }
 }
