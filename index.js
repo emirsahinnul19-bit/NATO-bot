@@ -1,19 +1,19 @@
 const { Client, GatewayIntentBits } = require('discord.js');
 const express = require('express');
 
-// Express Web Sunucusu (Render'ın çökmesini engeller)
+// Express sunucusu (Render'ın kapanmasını önler)
 const app = express();
 const PORT = process.env.PORT || 3000;
 
 app.get('/', (req, res) => {
-    res.send('Bot aktif ve çalışıyor!');
+    res.send('Bot aktif!');
 });
 
 app.listen(PORT, () => {
-    console.log(`Web sunucusu ${PORT} portunda çalışıyor.`);
+    console.log(`Port dinleniyor: ${PORT}`);
 });
 
-// Discord Bot İstemcisi
+// Discord Bot
 const client = new Client({
     intents: [
         GatewayIntentBits.Guilds,
@@ -23,10 +23,9 @@ const client = new Client({
 });
 
 client.once('ready', () => {
-    console.log(`Bot başarıyla giriş yaptı: ${client.user.tag}`);
+    console.log(`Giriş yapıldı: ${client.user.tag}`);
 });
 
-// /taşı Komutu
 client.on('interactionCreate', async interaction => {
     if (!interaction.isChatInputCommand()) return;
 
@@ -46,7 +45,7 @@ client.on('interactionCreate', async interaction => {
 
             if (roles.length < 2) {
                 return interaction.editReply({ 
-                    content: '❌ Taşınabilecek yeterli rol bulunamadı veya botun rolü yeterince üst sırada değil.' 
+                    content: '❌ Yeterli rol bulunamadı veya botun rolü aşağıda kaldı.' 
                 });
             }
 
@@ -61,17 +60,16 @@ client.on('interactionCreate', async interaction => {
             await guild.roles.setPositions(positionUpdates);
 
             await interaction.editReply({ 
-                content: '✅ Roller başarıyla tersine çevrildi (en alttakiler en üste taşındı).' 
+                content: '✅ Roller başarıyla tersine çevrildi!' 
             });
 
         } catch (error) {
-            console.error('Rol taşıma hatası:', error);
+            console.error(error);
             await interaction.editReply({ 
-                content: `❌ Hata oluştu: \`${error.message}\`` 
+                content: `❌ Hata: \`${error.message}\`` 
             });
         }
     }
 });
 
 client.login(process.env.DISCORD_TOKEN);
-                
