@@ -1,82 +1,73 @@
-import os
-import discord
-from discord import app_commands
-from discord.ext import commands
+const {
+  Client,
+  GatewayIntentBits,
+  REST,
+  Routes,
+  SlashCommandBuilder,
+  PermissionFlagsBits,
+  MessageFlags,
+} = require('discord.js');
 
-TOKEN = os.getenv("DISCORD_TOKEN")
-# İstersen direkt yazabilirsin: TOKEN = "buraya_token"
+const TOKEN = process.env.DISCORD_TOKEN;
 
-intents = discord.Intents.default()
-bot = commands.Bot(command_prefix="!", intents=intents)
+const client = new Client({ intents: [GatewayIntentBits.Guilds] });
 
+const komut = new SlashCommandBuilder()
+  .setName('taşı')
+  .setDescription('Sunucunun en altındaki rolleri otomatik olarak en üste taşır.')
+  .setDMPermission(false)
+  .setDefaultMemberPermissions(PermissionFlagsBits.ManageRoles);
 
-@bot.event
-async def on_ready():
-    await bot.tree.sync()
-    print(f"{bot.user} aktif! Slash komutlar senkronize edildi.")
+client.once('ready', async () => {
+  const rest = new REST({ version: '10' }).setToken(TOKEN);
+  await rest.put(Routes.applicationCommands(client.user.id), {
+    body: [komut.toJSON()],
+  });
+  console.log(`${client.user.tag} aktif! Komutlar yüklendi.`);
+});
 
+client.on('interactionCreate', async (interaction) => {
+  if (!interaction.isChatInputCommand() || interaction.commandName !== 'taşı') return;
 
-@bot.tree.command(name="taşı", description="Sunucunun en altındaki rolleri otomatik olarak en üste taşır.")
-@app_commands.guild_only()
-@app_commands.checks.has_permissions(manage_roles=True)
-@app_commands.checks.bot_has_permissions(manage_roles=True)
-async def tasi(interaction: discord.Interaction):
-    await interaction.response.defer(ephemeral=True)
+  await interaction.deferReply({ flags: MessageFlags.Ephemeral });
 
-    guild = interaction.guild
-    bot_top_role = guild.me.top_role
+  try {
+    const guild = interaction.guild;
+    const me = await guild.members.fetchMe();
+    await guild.roles.fetch();
 
-    # Taşınabilir roller: @everyone değil, bot/entegrasyon rolü değil, botun rolünden aşağıda
-    movable = sorted(
-        (r for r in guild.roles
-         if not r.is_default() and not r.managed and r < bot_top_role),
-        key=lambda r: r.position,
-    )
+    const botTop = me.roles.highest;
 
-    if len(movable) < 2:
-        return await interaction.followup.send("Taşınabilecek yeterli rol yok.", ephemeral=True)
+    // @everyone, bot/entegrasyon rolleri ve botun üstündeki roller hariç
+    const movable = [...guild.roles.cache.values()]
+      .filter((r) => r.id !== guild.id && !r.managed && r.position < botTop.position)
+      .sort((a, b) => a.position - b.position);
 
-    # En alttaki roller en üste, en üsttekiler en alta geçer (sıra tamamen tersine döner)
-    new_order = list(reversed(movable))
+    if (movable.length < 2) {
+      return interaction.editReply('Taşınabilecek yeterli rol yok.');
+    }
 
-    # Mevcut pozisyon numaralarını yeniden kullan
-    slots = sorted(r.position for r in movable)
-    new_positions = {role: slots[i] for i, role in enumerate(new_order)}
+    // Sıra tamamen tersine döner: en alttakiler en üste çıkar
+    const reversed = [...movable].reverse();
+    const slots = movable.map((r) => r.position);
 
-    try:
-        # Sadece pozisyon değişir; rol silinmez, izinlere dokunulmaz
-        await guild.edit_role_positions(
-            positions=new_positions,
-            reason=f"/taşı komutu - {interaction.user}",
-        )
-    except discord.Forbidden:
-        return await interaction.followup.send(
-            "Yetkim yetmedi. Botun rolünü rol listesinde olabildiğince yukarı çıkar.",
-            ephemeral=True,
-        )
-    except discord.HTTPException as e:
-        return await interaction.followup.send(f"Bir hata oluştu: {e}", ephemeral=True)
+    // Sadece pozisyon değişir; rol silinmez, izinlere dokunulmaz
+    const updates = reversed.map((role, i) => ({
+      role: role.id,
+      position: slots[i],
+    }));
 
-    await interaction.followup.send(
-        f"✅ {len(movable)} rolün sırası değiştirildi, en alttakiler en üste taşındı.\n"
-        "Hiçbir rol silinmedi, izinler aynen korundu.",
-        ephemeral=True,
-    )
+    await guild.roles.setPositions(updates);
 
+    await interaction.editReply(
+      `✅ ${movable.length} rolün sırası değiştirildi, en alttakiler en üste taşındı.\nHiçbir rol silinmedi, izinler korundu.`
+    );
+  } catch (err) {
+    console.error(err);
+    await interaction.editReply(
+      'Bir hata oluştu. Botun rolünü rol listesinde olabildiğince yukarı çıkarıp tekrar dene.'
+    );
+  }
+});
 
-@tasi.error
-async def tasi_error(interaction: discord.Interaction, error: app_commands.AppCommandError):
-    if isinstance(error, app_commands.MissingPermissions):
-        msg = "Bu komutu kullanmak için **Rolleri Yönet** iznine sahip olmalısın."
-    elif isinstance(error, app_commands.BotMissingPermissions):
-        msg = "Benim **Rolleri Yönet** iznim yok."
-    else:
-        msg = f"Beklenmeyen hata: {error}"
-
-    if interaction.response.is_done():
-        await interaction.followup.send(msg, ephemeral=True)
-    else:
-        await interaction.response.send_message(msg, ephemeral=True)
-
-
-bot.run(TOKEN)
+client.login(TOKEN);
