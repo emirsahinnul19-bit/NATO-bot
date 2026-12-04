@@ -1,3 +1,4 @@
+const http = require('http');
 const {
   Client,
   GatewayIntentBits,
@@ -10,7 +11,20 @@ const {
 
 const TOKEN = process.env.DISCORD_TOKEN;
 
+// Render'ın port istemesi için küçük web sunucusu
+http
+  .createServer((req, res) => {
+    res.writeHead(200);
+    res.end('Bot aktif');
+  })
+  .listen(process.env.PORT || 10000);
+
+// Hiçbir hata botu kapatmasın
+process.on('unhandledRejection', (err) => console.error('unhandledRejection:', err));
+process.on('uncaughtException', (err) => console.error('uncaughtException:', err));
+
 const client = new Client({ intents: [GatewayIntentBits.Guilds] });
+client.on('error', (err) => console.error('client error:', err));
 
 const komut = new SlashCommandBuilder()
   .setName('taşı')
@@ -18,18 +32,28 @@ const komut = new SlashCommandBuilder()
   .setDMPermission(false)
   .setDefaultMemberPermissions(PermissionFlagsBits.ManageRoles);
 
-client.once('ready', async () => {
-  const rest = new REST({ version: '10' }).setToken(TOKEN);
-  await rest.put(Routes.applicationCommands(client.user.id), {
-    body: [komut.toJSON()],
-  });
-  console.log(`${client.user.tag} aktif! Komutlar yüklendi.`);
+client.once('clientReady', async () => {
+  try {
+    const rest = new REST({ version: '10' }).setToken(TOKEN);
+    await rest.put(Routes.applicationCommands(client.user.id), {
+      body: [komut.toJSON()],
+    });
+    console.log(`${client.user.tag} aktif! Komutlar yüklendi.`);
+  } catch (err) {
+    console.error('Komut yükleme hatası:', err);
+  }
 });
 
 client.on('interactionCreate', async (interaction) => {
   if (!interaction.isChatInputCommand() || interaction.commandName !== 'taşı') return;
 
-  await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+  // Önce hemen cevap ver (3 saniye kuralı)
+  try {
+    await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+  } catch (err) {
+    console.error('deferReply başarısız:', err.code || err);
+    return;
+  }
 
   try {
     const guild = interaction.guild;
@@ -44,7 +68,7 @@ client.on('interactionCreate', async (interaction) => {
       .sort((a, b) => a.position - b.position);
 
     if (movable.length < 2) {
-      return interaction.editReply('Taşınabilecek yeterli rol yok.');
+      return await interaction.editReply('Taşınabilecek yeterli rol yok.');
     }
 
     // Sıra tamamen tersine döner: en alttakiler en üste çıkar
@@ -63,10 +87,12 @@ client.on('interactionCreate', async (interaction) => {
       `✅ ${movable.length} rolün sırası değiştirildi, en alttakiler en üste taşındı.\nHiçbir rol silinmedi, izinler korundu.`
     );
   } catch (err) {
-    console.error(err);
-    await interaction.editReply(
-      'Bir hata oluştu. Botun rolünü rol listesinde olabildiğince yukarı çıkarıp tekrar dene.'
-    );
+    console.error('taşı hatası:', err);
+    await interaction
+      .editReply(
+        'Bir hata oluştu. Botun rolünü rol listesinde olabildiğince yukarı çıkarıp tekrar dene.'
+      )
+      .catch(() => {});
   }
 });
 
