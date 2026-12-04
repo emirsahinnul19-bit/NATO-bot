@@ -1,7 +1,7 @@
 const { Client, GatewayIntentBits } = require('discord.js');
 const express = require('express');
 
-// --- 1. EXPRESS WEB SUNUCUSU (Render'ın çökmesini önler) ---
+// Express Web Sunucusu (Render'ın çökmesini engeller)
 const app = express();
 const PORT = process.env.PORT || 3000;
 
@@ -10,10 +10,10 @@ app.get('/', (req, res) => {
 });
 
 app.listen(PORT, () => {
-    console.log(`Web sunucusu ${PORT} portunda başarıyla çalışıyor.`);
+    console.log(`Web sunucusu ${PORT} portunda çalışıyor.`);
 });
 
-// --- 2. DISCORD BOT İSTEMCİSİ VE İNTENTS ---
+// Discord Bot İstemcisi
 const client = new Client({
     intents: [
         GatewayIntentBits.Guilds,
@@ -26,18 +26,16 @@ client.once('ready', () => {
     console.log(`Bot başarıyla giriş yaptı: ${client.user.tag}`);
 });
 
-// --- 3. /TAŞI KOMUTU MANTIĞI ---
+// /taşı Komutu
 client.on('interactionCreate', async interaction => {
     if (!interaction.isChatInputCommand()) return;
 
     if (interaction.commandName === 'taşı') {
-        // Komutun zaman aşımına uğramaması için bekletme yanıtı gönder (sadece komutu yazana görünür)
         await interaction.deferReply({ ephemeral: true });
 
         const guild = interaction.guild;
 
         try {
-            // Yönetilebilir rolleri filtrele (@everyone ve botun kendi rolünden üst/eşit yetkideki roller hariç)
             const roles = guild.roles.cache
                 .filter(role => role.id !== guild.id && role.editable)
                 .sort((a, b) => b.position - a.position)
@@ -52,7 +50,6 @@ client.on('interactionCreate', async interaction => {
                 });
             }
 
-            // Sıralamayı tersine çevirmek için pozisyon hesaplamaları
             const sortedRolesByPosition = [...roles].sort((a, b) => a.role.position - b.role.position);
             const targetRoles = [...roles].sort((a, b) => a.role.position - b.role.position).reverse();
 
@@ -61,22 +58,20 @@ client.on('interactionCreate', async interaction => {
                 position: sortedRolesByPosition[index].role.position
             }));
 
-            // Toplu pozisyon güncellemesi (roller silinmez, izinler bozulmaz)
             await guild.roles.setPositions(positionUpdates);
 
             await interaction.editReply({ 
-                content: '✅ Roller başarıyla tersine çevrildi (en alttakiler en üste taşındı). Hiçbir rol silinmedi ve izinler korundu!' 
+                content: '✅ Roller başarıyla tersine çevrildi (en alttakiler en üste taşındı).' 
             });
 
         } catch (error) {
             console.error('Rol taşıma hatası:', error);
             await interaction.editReply({ 
-                content: `❌ Roller taşınırken bir hata oluştu: \`${error.message}\`. Botun rolünün sunucu ayarlarında en üstte olduğundan emin olun.` 
+                content: `❌ Hata oluştu: \`${error.message}\`` 
             });
         }
     }
 });
 
-// --- 4. BOTU BAŞLAT ---
-// Render panelindeki "Environment" kısmına DISCORD_TOKEN eklediğinden emin ol.
 client.login(process.env.DISCORD_TOKEN);
+                
