@@ -1,11 +1,12 @@
 {
-  "name": "role-bot",
+  "name": "nato-plus",
   "version": "1.0.0",
   "main": "index.js",
-  "scripts": {
-    "start": "node index.js"
-  },
+  "scripts": { "start": "node index.js" },
+  "engines": { "node": ">=18" },
   "dependencies": {
-    "discord.js": "^14.16.0"
+    "discord.js": "^14.16.3",
+    "express": "^4.19.2",
+    "pg": "^8.12.0"
   }
 }
